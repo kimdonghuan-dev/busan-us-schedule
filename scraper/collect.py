@@ -34,15 +34,50 @@ def maersk_token(consumer_key, secret):
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)["access_token"]
 
+def _cutoff(cuts, *codes):
+    for c in codes:
+        for x in cuts or []:
+            if x.get("cutOffDateTimeCode") == c and x.get("cutOffDateTime"):
+                return norm_time(x["cutOffDateTime"])
+    return None
+
 def fetch_maersk(consumer_key):
+    """Maersk DCSA Commercial Schedules: 부산 → 미국 각 항구 (항구당 1회, 시간당 50회 한도 내)"""
+    import urllib.parse, urllib.error
     secret = os.environ.get("MAERSK_CLIENT_SECRET")
     if not secret:
         print("[SKIP] MAERSK: MAERSK_CLIENT_SECRET 없음"); return []
     token = maersk_token(consumer_key, secret)
-    headers = {"Authorization":"Bearer "+token, "Consumer-Key":consumer_key}
-    # TODO: Ocean Schedules 조회 엔드포인트/응답 필드 문서 확인 후 구현
-    #   (KRPUS 출발, US_PORTS 도착 필터 → etd, vessel, voyage, doc_cutoff, cy_cutoff, ports)
-    raise NotImplementedError("Maersk 스케줄 엔드포인트 문서 필요")
+    headers = {"Authorization":"Bearer "+token, "Consumer-Key":consumer_key, "API-Version":"1"}
+    start = datetime.date.today()
+    end = start + datetime.timedelta(days=56)   # API 최대 범위 56일
+    found = {}   # (모선, 항차) -> 항목
+    for port in sorted(US_PORTS):
+        q = urllib.parse.urlencode({"placeOfReceipt":ORIGIN, "placeOfDelivery":port,
+            "departureStartDate":start.isoformat(), "departureEndDate":end.isoformat()})
+        try:
+            routes = http_json(MAERSK_BASE+"/ocean/commercial-schedules/dcsa/v1/point-to-point-routes?"+q, headers)
+        except urllib.error.HTTPError as e:
+            print(f"[WARN] MAERSK {port}: HTTP {e.code}"); continue
+        for r in routes:
+            legs = r.get("legs") or []
+            if not legs: continue
+            leg = legs[0]
+            if (leg.get("departure",{}).get("location",{}).get("UNLocationCode")) != ORIGIN: continue
+            tr = leg.get("transport",{})
+            vessel = (tr.get("vessel") or {}).get("name")
+            sp = (tr.get("servicePartners") or [{}])[0]
+            voyage = sp.get("carrierExportVoyageNumber") or tr.get("universalExportVoyageReference")
+            etd = norm_time(leg["departure"].get("dateTime"))
+            if not (vessel and etd): continue
+            cuts = (r.get("cutOffTimes") or []) + (leg.get("cutOffTimes") or [])
+            item = found.setdefault((vessel, voyage), {"vessel":vessel, "voyage":voyage,
+                "etd":etd[:10], "doc_cutoff":None, "cy_cutoff":None,
+                "terminal":(leg["departure"].get("location",{}).get("facilityName")), "ports":[]})
+            item["doc_cutoff"] = item["doc_cutoff"] or _cutoff(cuts, "DCO")
+            item["cy_cutoff"] = item["cy_cutoff"] or _cutoff(cuts, "FCO", "PCO")
+            if port not in item["ports"]: item["ports"].append(port)
+    return list(found.values())
 
 REGISTRY = {"MAERSK": ("MAERSK_CONSUMER_KEY", fetch_maersk)}
 
