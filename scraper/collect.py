@@ -21,11 +21,30 @@ def norm_time(s):
     return s.replace("T"," ")[:16]
 
 # ---- 선사별 수집기: 키 발급 후 엔드포인트/필드명 확인해 채움 ----
-def fetch_maersk(key):
-    # TODO: developer.maersk.com 에서 Ocean Schedules 엔드포인트·응답필드 확인 후 구현
-    raise NotImplementedError("Maersk API 키 발급 후 구현")
+MAERSK_BASE = "https://api.maersk.com"
 
-REGISTRY = {"MAERSK": ("MAERSK_API_KEY", fetch_maersk)}
+def maersk_token(consumer_key, secret):
+    """OAuth2 client credentials (토큰 유효 2시간, 실행마다 새로 발급)"""
+    import urllib.parse
+    body = urllib.parse.urlencode({"grant_type":"client_credentials",
+        "client_id":consumer_key,"client_secret":secret}).encode()
+    req = urllib.request.Request(MAERSK_BASE+"/customer-identity/oauth/v2/access_token",
+        data=body, method="POST", headers={"Consumer-Key":consumer_key,
+        "Content-Type":"application/x-www-form-urlencoded","Cache-Control":"no-cache"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)["access_token"]
+
+def fetch_maersk(consumer_key):
+    secret = os.environ.get("MAERSK_CLIENT_SECRET")
+    if not secret:
+        print("[SKIP] MAERSK: MAERSK_CLIENT_SECRET 없음"); return []
+    token = maersk_token(consumer_key, secret)
+    headers = {"Authorization":"Bearer "+token, "Consumer-Key":consumer_key}
+    # TODO: Ocean Schedules 조회 엔드포인트/응답 필드 문서 확인 후 구현
+    #   (KRPUS 출발, US_PORTS 도착 필터 → etd, vessel, voyage, doc_cutoff, cy_cutoff, ports)
+    raise NotImplementedError("Maersk 스케줄 엔드포인트 문서 필요")
+
+REGISTRY = {"MAERSK": ("MAERSK_CONSUMER_KEY", fetch_maersk)}
 
 def run_one(name):
     envname, fn = REGISTRY[name]

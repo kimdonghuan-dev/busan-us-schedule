@@ -12,7 +12,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: python scraper/collect.py
         env:
-          MAERSK_API_KEY: ${{ secrets.MAERSK_API_KEY }}
+          MAERSK_CONSUMER_KEY: ${{ secrets.MAERSK_CONSUMER_KEY }}
+          MAERSK_CLIENT_SECRET: ${{ secrets.MAERSK_CLIENT_SECRET }}
           # 선사 추가 시: ONE_API_KEY, HMM_API_KEY ... 를 여기와 GitHub Secrets에 같이 추가
       - run: |
           git config user.name bot && git config user.email bot@users.noreply.github.com
