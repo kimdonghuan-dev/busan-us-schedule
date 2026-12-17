@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부산 → 미국 선박 스케줄</title>
+<style>
+  body{font-family:system-ui,"Malgun Gothic",sans-serif;margin:16px;background:#f5f6f8;color:#222}
+  h1{font-size:20px;margin:0 0 4px}
+  #meta{font-size:12px;color:#666;margin-bottom:10px}
+  .legend span{display:inline-block;margin-right:12px;font-size:13px}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .nav{margin:10px 0}
+  .nav button{padding:4px 12px;margin-right:6px;cursor:pointer}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;background:#fff}
+  th,td{border:1px solid #ddd;vertical-align:top;height:96px;padding:3px;font-size:12px}
+  th{height:auto;background:#eef0f4}
+  .day{color:#888;font-size:11px}
+  .chip{display:block;margin:2px 0;padding:1px 5px;border-radius:3px;color:#fff;font-weight:600;font-size:11px;cursor:default}
+  #tip{position:fixed;display:none;z-index:9;background:#fff;border:1px solid #888;border-radius:6px;padding:8px 10px;box-shadow:0 4px 14px #0003;font-size:12px;max-width:340px;pointer-events:none}
+  #tip .v{border-top:1px solid #eee;padding:4px 0}
+  #tip .v:first-child{border-top:0}
+</style>
+</head>
+<body>
+<h1>부산 → 미국 선박 스케줄</h1>
+<div id="meta"></div>
+<div class="legend" id="legend"></div>
+<div class="nav"><button id="prev">◀</button><button id="next">▶</button><b id="ym"></b></div>
+<table id="cal"></table>
+<div id="tip"></div>
+<script>
+const COLORS={THE:"#1f77b4",OCEAN:"#d62728",GEMINI:"#2ca02c",PREMIER:"#9467bd",ETC:"#7f7f7f"};
+const NAMES={THE:"THE Alliance",OCEAN:"Ocean Alliance",GEMINI:"Gemini",PREMIER:"Premier",ETC:"독립/기타"};
+let data={voyages:[]},cur=new Date();cur.setDate(1);
+
+document.getElementById("legend").innerHTML=Object.keys(COLORS).map(k=>
+  `<span><i class="dot" style="background:${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
+
+// 같은 목적지 코드가 여러 번 나오면 그대로 중복 표기
+const ports=v=>v.ports.join(" / ");
+
+function render(){
+  const y=cur.getFullYear(),m=cur.getMonth();
+  document.getElementById("ym").textContent=` ${y}년 ${m+1}월`;
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  const by={};
+  data.voyages.forEach(v=>(by[v.etd]=by[v.etd]||[]).push(v));
+  let h="<tr>"+["일","월","화","수","목","금","토"].map(d=>`<th>${d}</th>`).join("")+"</tr><tr>";
+  for(let i=0;i<first;i++)h+="<td></td>";
+  for(let d=1;d<=days;d++){
+    const key=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    if((first+d-1)%7===0&&d>1)h+="</tr><tr>";
+    const list=by[key]||[];
+    // 선사별로 칩 1개 (같은 선사 여러 척이면 한 칩에 묶음)
+    const carriers=[...new Set(list.map(v=>v.carrier))];
+    h+=`<td data-d="${key}"><div class="day">${d}</div>`+carriers.map(c=>{
+      const a=list.find(v=>v.carrier===c).alliance;
+      return `<span class="chip" data-c="${c}" style="background:${COLORS[a]||COLORS.ETC}">${c}</span>`}).join("")+"</td>";
+  }
+  document.getElementById("cal").innerHTML=h+"</tr>";
+}
+
+const tip=document.getElementById("tip");
+document.addEventListener("mousemove",e=>{
+  const chip=e.target.closest(".chip");
+  if(!chip){tip.style.display="none";return}
+  const key=chip.closest("td").dataset.d,c=chip.dataset.c;
+  const rows=data.voyages.filter(v=>v.etd===key&&v.carrier===c);
+  tip.innerHTML=rows.map(v=>`<div class="v"><b>${v.vessel}</b> ${v.voyage}<br>
+    ETD ${v.etd} · 터미널 ${v.terminal||"-"}<br>
+    서류마감 <b>${v.doc_cutoff||"-"}</b><br>
+    카고마감 <b>${v.cy_cutoff||"-"}</b><br>
+    도착지 <b>${ports(v)}</b></div>`).join("");
+  tip.style.display="block";
+  tip.style.left=Math.min(e.clientX+14,innerWidth-360)+"px";
+  tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-10)+"px";
+});
+prev.onclick=()=>{cur.setMonth(cur.getMonth()-1);render()};
+next.onclick=()=>{cur.setMonth(cur.getMonth()+1);render()};
+
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(d=>{
+  data=d;
+  document.getElementById("meta").textContent="마지막 갱신: "+d.updated+(d.note?" · "+d.note:"");
+  if(d.voyages.length){const f=new Date(d.voyages[0].etd);cur=new Date(f.getFullYear(),f.getMonth(),1)}
+  render();
+});
+</script>
+</body>
+</html>

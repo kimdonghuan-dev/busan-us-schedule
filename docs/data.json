@@ -1,0 +1,10 @@
+{
+  "updated": "SAMPLE",
+  "note": "샘플 데이터입니다. 실데이터 수집 후 자동으로 교체됩니다.",
+  "voyages": [
+    {"carrier":"HMM","alliance":"THE","vessel":"HMM ALGECIRAS","voyage":"0123E","etd":"2026-12-20","doc_cutoff":"2026-12-17 12:00","cy_cutoff":"2026-12-18 15:00","terminal":"PNIT","ports":["USLAX","USOAK"]},
+    {"carrier":"ONE","alliance":"PREMIER","vessel":"ONE HAMBURG","voyage":"0045E","etd":"2026-12-20","doc_cutoff":"2026-12-17 15:00","cy_cutoff":"2026-12-18 12:00","terminal":"BNCT","ports":["USLGB","USNYC"]},
+    {"carrier":"MSC","alliance":"GEMINI","vessel":"MSC ANNA","voyage":"0010W","etd":"2026-12-22","doc_cutoff":"2026-12-19 12:00","cy_cutoff":"2026-12-20 15:00","terminal":"HJNC","ports":["USLAX","USSAV"]},
+    {"carrier":"MAERSK","alliance":"GEMINI","vessel":"MAERSK EMDEN","voyage":"0099E","etd":"2026-12-24","doc_cutoff":"2026-12-21 12:00","cy_cutoff":"2026-12-22 12:00","terminal":"BNCT","ports":["USLAX","USLAX"]}
+  ]
+}
